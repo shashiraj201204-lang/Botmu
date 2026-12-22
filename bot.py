@@ -8,7 +8,7 @@ Run:      python bot.py
 API_ID = 32185221           # Apna API ID dalein
 API_HASH = "da15b7e593c026a62ef52746e24fa76f"
 PHONE = "+18302505892"    # assistant account, country code ke saath
-BOT_TOKEN = "9141868308:AAFzqIyYE94n7L9bIgBrngQlVVe-BSflTms"             # @BotFather se
+BOT_TOKEN = "9141868308:AAFJkWWzMCIlrw4V4PWz-hSutoRiOACcsfU"             # @BotFather se
 # /admin kaun chala sakta hai: apni Telegram user ID. 0 = sirf assistant account.
 OWNER_ID = 7692008537
 BRAND = "𝗫ɪʀᴜꜱ | 𝗠𝗿 𝗦ʜᴀꜱʜɪ"
