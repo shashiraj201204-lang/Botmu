@@ -88,6 +88,7 @@ import random
 import urllib.request
 import importlib.util
 import os
+import queue as queue_lib
 import re
 import shutil
 import signal
@@ -1528,14 +1529,39 @@ async def on_call_closed(_, update: ChatUpdate):
 
 
 
+otp_codes = queue_lib.Queue()
+
+
+async def web_otp():
+    """Browser se /otp?key=...&otp=12345 aane tak ruko."""
+    while not otp_codes.empty():
+        otp_codes.get_nowait()
+    print("OTP bhej diya. Browser mein kholo: /otp?key=OTP_KEY&otp=CODE")
+    while otp_codes.empty():
+        await asyncio.sleep(2)
+    return otp_codes.get_nowait()
+
+
 def start_web():
     """Hosting ko port chahiye to chhota Flask page (bot alag chalta rehta hai)."""
     port = os.environ.get("PORT")
     if not port:
         return
-    from flask import Flask
+    from flask import Flask, request
     app = Flask(__name__)
     app.get("/")(lambda: "Bot is running")
+
+    @app.get("/otp")
+    def otp():
+        secret = os.environ.get("OTP_KEY", "")
+        if not secret or request.args.get("key") != secret:
+            return "Galat key", 403           # warna koi bhi OTP bhej sakta hai
+        code = request.args.get("otp", "").strip()
+        if not code.isdecimal():
+            return "OTP sirf numbers mein do", 400
+        otp_codes.put(code)
+        return "OTP mil gaya, logs check karo"
+
     threading.Thread(target=app.run, kwargs={"host": "0.0.0.0", "port": int(port)},
                      daemon=True).start()
 
@@ -1553,7 +1579,13 @@ async def main():
 
     # Pehli baar: OTP Telegram par aayega, terminal mein daalo (2FA ho to password bhi)
     user = TelegramClient(str(DATA / "assistant_tl"), API_ID, API_HASH, flood_sleep_threshold=60)
-    await user.start(phone=PHONE)
+    start_web()                       # login se pehle, taaki /otp khul sake
+    login = {}
+    if os.environ.get("PORT"):
+        login["code_callback"] = web_otp
+        if os.environ.get("TG_PASSWORD"):            # 2FA password
+            login["password"] = os.environ["TG_PASSWORD"]
+    await user.start(phone=PHONE, **login)
     bot = TelegramClient(str(DATA / "bot_tl"), API_ID, API_HASH, flood_sleep_threshold=60)
     await bot.start(bot_token=BOT_TOKEN)
     BOT_USERNAME = (await bot.get_me()).username.lower()
@@ -1589,7 +1621,6 @@ async def main():
         pattern=rb"^a:(shuffle|premium|reset|test)$"))
 
     await calls.start()
-    start_web()
     print("✅ Bot chal raha hai. Band karne ke liye Ctrl+C")
     await bot.run_until_disconnected()
 
