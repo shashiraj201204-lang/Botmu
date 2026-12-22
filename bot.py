@@ -1533,10 +1533,10 @@ otp_codes = queue_lib.Queue()
 
 
 async def web_otp():
-    """Browser se /otp?key=...&otp=12345 aane tak ruko."""
+    """Browser se /otp?otp=12345 aane tak ruko."""
     while not otp_codes.empty():
         otp_codes.get_nowait()
-    print("OTP bhej diya. Browser mein kholo: /otp?key=OTP_KEY&otp=CODE")
+    print("OTP bhej diya. Browser mein kholo: /otp?otp=CODE")
     while otp_codes.empty():
         await asyncio.sleep(2)
     return otp_codes.get_nowait()
@@ -1553,9 +1553,6 @@ def start_web():
 
     @app.get("/otp")
     def otp():
-        secret = os.environ.get("OTP_KEY", "")
-        if not secret or request.args.get("key") != secret:
-            return "Galat key", 403           # warna koi bhi OTP bhej sakta hai
         code = request.args.get("otp", "").strip()
         if not code.isdecimal():
             return "OTP sirf numbers mein do", 400
