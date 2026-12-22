@@ -1,0 +1,7 @@
+telethon
+py-tgcalls
+yt-dlp[default]
+deno
+static-ffmpeg
+pillow
+flask
