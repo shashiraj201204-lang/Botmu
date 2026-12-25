@@ -6,7 +6,7 @@ Run: python all.py
 API_ID = 32185221
 API_HASH = "da15b7e593c026a62ef52746e24fa76f"
 PHONE = "+18302505892"    # assistant account
-BOT_TOKEN = "9141868308:AAFJkWWzMCIlrw4V4PWz-hSutoRiOACcsfU"   # badalna zaroori
+BOT_TOKEN = "9141868308:-hSutoRiOACcsfU"   # badalna zaroori
 OWNER_ID = 7692008537
 BRAND = "𝗫ɪʀᴜꜱ | 𝗠𝗿 𝗦ʜᴀꜱʜɪ"
 POSTER_BRAND = "Xirus | Mr Shashi"
