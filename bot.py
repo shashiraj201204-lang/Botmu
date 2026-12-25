@@ -171,6 +171,17 @@ def lock(chat_id):
     return locks.setdefault(chat_id, asyncio.Lock())
 
 
+def oops(err):
+    """Poora error sirf logs/DM mein; group ko chhota saaf message."""
+    print("ERROR:", err)
+    text = str(err)
+    if "not a bot" in text:
+        print("FIX: bot ke DM mein naya cookies.txt bhejo.")
+    if isinstance(err, ValueError) and "ERROR" not in text and len(text) < 120:
+        return text
+    return "Ye gaana abhi nahi chal paya. Thodi der baad ya dusra gaana try karo."
+
+
 def _is_drm(err):
     return any(m in str(err).lower() for m in ("drm", "widevine", "protected content"))
 
@@ -661,7 +672,7 @@ async def _nowplay(event, query):
             await send_card(chat_id, track)
         await status.delete()
     except Exception as exc:
-        await status.edit(str(exc)[:250])
+        await status.edit(oops(exc))
 
 
 async def control(chat_id, cmd, actor="Unknown"):
@@ -698,7 +709,7 @@ async def control(chat_id, cmd, actor="Unknown"):
                 return f"{em('stop')} Stopped by {actor}. Queue cleared."
         return cmd.title()
     except Exception as e:
-        return str(e)[:150]
+        return oops(e)
 
 
 async def cmd_control(event, cmd):
@@ -932,7 +943,7 @@ async def _send_media(event, query, video):
         await status.delete()
     except Exception as ex:
         print("Send media:", ex)
-        await status.edit("YouTube ne block kiya (403)." if "403" in str(ex) else str(ex)[:250])
+        await status.edit(oops(ex))
     finally:
         send_pending -= 1
         shutil.rmtree(folder, ignore_errors=True)
@@ -1425,7 +1436,7 @@ async def queue_track(event, cmd, query, status):
     except Exception as ex:
         core.joined_chats.discard(chat_id)
         error = ("Pehle group mein voice chat start karo."
-                 if isinstance(ex, core.exceptions.NoActiveGroupCall) else str(ex)[:250])
+                 if isinstance(ex, core.exceptions.NoActiveGroupCall) else core.oops(ex))
         print("Queue:", ex)
         if status:
             await status.edit(error)
@@ -1531,7 +1542,7 @@ async def cmd_search(event, query):
                                  buttons=[buttons[i:i + 5] for i in range(0, len(buttons), 5)])
         await status.delete()
     except Exception as ex:
-        await status.edit(str(ex)[:200])
+        await status.edit(core.oops(ex))
 
 
 async def cmd_ytimpt(event, raw):
@@ -1565,7 +1576,7 @@ async def cmd_ytimpt(event, raw):
         core._save_playlists(data)
         await status.edit(f"{item['name']}: {added} gaane add hue, total {len(item['items'])}")
     except Exception as ex:
-        await status.edit(str(ex)[:200])
+        await status.edit(core.oops(ex))
 
 
 async def cmd_stats(event):
@@ -1603,7 +1614,8 @@ async def cmd_tag(event, message):
                 await asyncio.sleep(ex.seconds)
             await asyncio.sleep(3)
     except Exception as ex:
-        await event.reply(f"Tag fail: {str(ex)[:150]}")
+        print("Tag:", ex)
+        await event.reply("Tag nahi ho paya. Bot ko group admin banao.")
     finally:
         tagging.discard(chat_id)
 
@@ -1780,12 +1792,20 @@ async def on_command(event):
             await cmd_start(event)
         else:
             await old_command(event)
-    finally:
-        if event.is_group and cfg(event.chat_id)["del_cmd"]:
-            try:
-                await event.delete()
-            except Exception as ex:
-                print("Command delete:", ex)
+    except Exception as ex:
+        print("Command:", cmd, ex)
+
+
+async def on_any_command(event):
+    """Setting ON ho to har /command delete. Sticker aur normal chat kabhi nahi."""
+    if not (event.is_group and cfg(event.chat_id)["del_cmd"]):
+        return
+    if event.sticker or not (event.raw_text or "").startswith("/"):
+        return
+    try:
+        await event.delete()
+    except Exception as ex:
+        print("Command delete:", ex)
 
 
 async def on_player(event):
@@ -1823,7 +1843,8 @@ async def on_player(event):
             if action in ("skip", "stop", "loop", "shuffle"):
                 await event.respond(text)
     except Exception as ex:
-        await event.respond(f"Error: {str(ex)[:150]}")
+        print("Player:", ex)
+        await event.answer("Abhi nahi ho paya.", alert=True)
 
 
 async def on_settings(event):
@@ -2008,6 +2029,18 @@ async def on_restore(event):
         await event.reply(f"Restore fail: {str(ex)[:150]}")
 
 
+async def on_cookies(event):
+    if event.sender_id != core.OWNER_ID or str(event.file.name).lower() != "cookies.txt":
+        return
+    data = await event.download_media(bytes)
+    if len(data) > 1024 * 1024 or b"youtube.com" not in data:
+        return await event.reply("Ye YouTube ki cookies.txt nahi lag rahi.")
+    core.COOKIES.write_bytes(data)
+    core.LAST_GOOD.clear()
+    await event.delete()
+    await core.bot.send_message(event.chat_id, "Cookies save ho gayi. Ab gaana try karo.")
+
+
 async def on_logs(event):
     if event.sender_id != core.OWNER_ID:
         return
@@ -2086,6 +2119,9 @@ async def main():
                 r"delplaylist|delplylst|delplay|pause|resume|skip|stop|loop|shuffle|ping|id|"
                 r"admin|botdel|bot|search|ytimpt|stats|settings|replay|remove|unban|ban|"
                 r"tagstop|tag|next)(?![a-z])(?:@(\w+))?(?:\s+(.*))?$"))
+    add(on_any_command, events.NewMessage(incoming=True, pattern=r"^/"))
+    add(on_cookies, events.NewMessage(
+        incoming=True, func=lambda e: e.is_private and bool(e.document)))
     add(on_player, events.CallbackQuery(pattern=rb"^x:"))
     add(on_help, events.CallbackQuery(pattern=rb"^h:"))
     add(on_settings, events.CallbackQuery(pattern=rb"^s:"))
